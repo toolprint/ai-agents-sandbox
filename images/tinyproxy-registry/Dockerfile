@@ -1,5 +1,6 @@
 ARG IMAGE_TAG=latest
-FROM ai-agents-sandbox/tinyproxy-base:${IMAGE_TAG}
+ARG REGISTRY=ai-agents-sandbox
+FROM ${REGISTRY}/tinyproxy-base:${IMAGE_TAG}
 
 COPY images/tinyproxy-registry/tinyproxy.conf /etc/tinyproxy/tinyproxy.conf
 COPY images/tinyproxy-registry/default-registry-whitelist.txt /usr/local/share/tinyproxy/default-registry-whitelist.txt
