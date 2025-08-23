@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, List
 
 import cyclopts
 import questionary
 from questionary import Choice
 
 from ..exceptions import WorktreeError
+from ..models.config import IDEType
 from ..models.worktree import WorktreeCreateRequest
 from ..services.git import GitService
 from ..services.ide import IDEService
@@ -16,11 +18,6 @@ from ..services.project import ProjectService
 from ..utils.console import console
 from ..utils.paths import find_project_root
 from ..utils.shell import run_command_async
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from ..models.config import IDEType
 
 # Create worktree subcommand app
 worktree_app = cyclopts.App(name="worktree", help="Git worktree management")
@@ -347,7 +344,7 @@ async def connect() -> None:
 
 @worktree_app.command
 async def remove(
-    names: Annotated[list[str], cyclopts.Parameter(help="Worktree names to remove")],
+    names: Annotated[List[str], cyclopts.Parameter(help="Worktree names to remove")],
     *,
     branch: Annotated[bool, cyclopts.Parameter(help="Also remove the branch")] = False,
     force: Annotated[
