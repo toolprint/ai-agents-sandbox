@@ -634,7 +634,7 @@ class IDEService:
 
     async def _launch_devcontainer_interactive(self, project_path: Path) -> None:
         """Launch devcontainer with interactive shell."""
-        console.print_status("Preparing DevContainer environment...")
+        console.print_step("Preparing DevContainer environment...")
         
         try:
             # Change to project directory
@@ -651,14 +651,14 @@ class IDEService:
                 console.print_success("DevContainer started successfully")
                 
                 # Open interactive shell in the devcontainer
-                console.print_status("Opening shell in DevContainer...")
+                console.print_step("Opening shell in DevContainer...")
                 await run_command_async(
                     ["devcontainer", "exec", "--workspace-folder", ".", "/bin/zsh"],
                     cwd=project_path,
                     interactive=True
                 )
                 
-                console.print_status("DevContainer session ended")
+                console.print_step("DevContainer session ended")
             else:
                 raise IDEError(f"Failed to start DevContainer: {result.stderr}")
                 
