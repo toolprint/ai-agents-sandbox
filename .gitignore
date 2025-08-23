@@ -209,3 +209,6 @@ __marimo__/
 .devcontainer/.env
 .devcontainer/secure.init.sh
 .devcontainer/.user.env
+
+.devcontainer/.env.local
+*.tmp

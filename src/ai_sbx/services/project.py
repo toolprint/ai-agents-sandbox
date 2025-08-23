@@ -204,7 +204,7 @@ class ProjectService:
         
         for tool in self.default_tools:
             try:
-                result = await run_command_async([tool.command], shell=True)
+                result = await run_command_async(tool.command, shell=True)
                 
                 tool_result = {
                     "name": tool.name,
@@ -218,7 +218,7 @@ class ProjectService:
                     # Try to get version if available
                     if tool.version_command:
                         try:
-                            version_result = await run_command_async([tool.version_command], shell=True)
+                            version_result = await run_command_async(tool.version_command, shell=True)
                             if version_result.success:
                                 tool_result["version"] = version_result.stdout.strip()
                         except Exception:

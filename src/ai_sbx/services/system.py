@@ -390,7 +390,7 @@ COMPOSE_PROJECT_NAME={config.compose_project_name}
         results = {}
         for tool in tools:
             try:
-                result = await run_command_async([tool.command], shell=True)
+                result = await run_command_async(tool.command, shell=True)
                 
                 tool_result = {
                     "name": tool.name,
@@ -405,7 +405,7 @@ COMPOSE_PROJECT_NAME={config.compose_project_name}
                     # Try to get version if available
                     if tool.version_command:
                         try:
-                            version_result = await run_command_async([tool.version_command], shell=True)
+                            version_result = await run_command_async(tool.version_command, shell=True)
                             if version_result.success:
                                 tool_result["version"] = version_result.stdout.strip()
                         except Exception:
