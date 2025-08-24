@@ -462,3 +462,115 @@ def _show_config_table(config_data: dict[str, Any]) -> None:
             table.add_row(key, str(value))
         
         console.print(table)
+
+
+@config.command
+def show_templates() -> None:
+    """Show template installation status and location."""
+    try:
+        config_service = ConfigService()
+        global_config = config_service.get_global_config()
+        
+        console.print_header("Template Configuration")
+        console.print_info(f"OS: {global_config.detected_os}")
+        console.print_info(f"Architecture: {global_config.detected_arch}")
+        console.print_info(f"Templates Directory: {global_config.templates_dir}")
+        console.print_info(f"Templates Installed: {'✓' if global_config.templates_installed else '✗'}")
+        
+        if global_config.templates_version:
+            console.print_info(f"Templates Version: {global_config.templates_version}")
+        
+        if global_config.templates_installed and global_config.templates_dir.exists():
+            # List installed templates
+            templates = list(global_config.templates_dir.glob("*.yaml"))
+            if templates:
+                console.print_info("\nInstalled templates:")
+                for template in templates:
+                    console.print_info(f"  ✓ {template.name}")
+                    
+                # Check if key template exists
+                base_template = global_config.templates_dir / "docker-compose.base.yaml"
+                if base_template.exists():
+                    console.print_success("Required docker-compose.base.yaml template found")
+                else:
+                    console.print_error("Missing required docker-compose.base.yaml template")
+            else:
+                console.print_warning("Templates directory exists but contains no YAML files")
+        elif global_config.templates_installed:
+            console.print_error("Templates marked as installed but directory does not exist")
+            console.print_info("Run 'ai-sbx install' to reinstall templates")
+        else:
+            console.print_warning("Templates not installed. Run 'ai-sbx install' to install them.")
+            
+    except Exception as e:
+        console.print_error(f"Failed to show template status: {e}")
+
+
+@config.command
+def set_templates_dir(
+    path: Annotated[Path, cyclopts.Parameter(help="New templates directory path")]
+) -> None:
+    """Change templates directory location."""
+    try:
+        config_service = ConfigService()
+        global_config = config_service.get_global_config()
+        
+        # Expand and resolve the path
+        new_path = path.expanduser().resolve()
+        old_path = global_config.templates_dir
+        
+        console.print_info(f"Current templates directory: {old_path}")
+        console.print_info(f"New templates directory: {new_path}")
+        
+        # Update configuration
+        global_config.templates_dir = new_path
+        
+        # Ask user if they want to move existing templates
+        if old_path.exists() and any(old_path.glob("*.yaml")):
+            if console.confirm(f"Move templates from {old_path} to {new_path}?", default=True):
+                try:
+                    # Ensure target directory exists
+                    new_path.mkdir(parents=True, exist_ok=True)
+                    
+                    # Move template files
+                    moved_count = 0
+                    for template in old_path.glob("*.yaml"):
+                        target = new_path / template.name
+                        if target.exists():
+                            if console.confirm(f"Overwrite existing {template.name}?", default=False):
+                                template.replace(target)
+                                moved_count += 1
+                        else:
+                            template.replace(target)
+                            moved_count += 1
+                    
+                    console.print_success(f"Moved {moved_count} template files")
+                    
+                    # Clean up old directory if empty
+                    try:
+                        if not any(old_path.iterdir()):
+                            old_path.rmdir()
+                            console.print_info("Removed empty old templates directory")
+                    except OSError:
+                        pass  # Directory not empty or other issue
+                        
+                except Exception as e:
+                    console.print_error(f"Failed to move templates: {e}")
+                    console.print_info("Templates directory updated but files were not moved")
+            else:
+                console.print_info("Templates directory updated but files were not moved")
+                console.print_info(f"You can manually move files from {old_path} to {new_path}")
+        
+        # Save updated configuration
+        config_service.save_global_config(global_config)
+        console.print_success(f"Templates directory updated to: {new_path}")
+        
+        # If templates were previously installed, mark them as needing reinstall
+        if global_config.templates_installed and not (new_path / "docker-compose.base.yaml").exists():
+            global_config.templates_installed = False
+            config_service.save_global_config(global_config)
+            console.print_warning("Templates marked as not installed due to missing files")
+            console.print_info("Run 'ai-sbx install' to reinstall templates in the new location")
+            
+    except Exception as e:
+        console.print_error(f"Failed to set templates directory: {e}")

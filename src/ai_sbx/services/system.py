@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import grp
 import os
+import platform
 import pwd
 import shutil
 import stat
@@ -114,6 +115,61 @@ class SystemService:
 
         except Exception as e:
             console.print_error(f"Failed to install {shell} completions: {e}")
+            return False
+
+    async def install_templates(self, source_dir: Path, config_service) -> bool:
+        """Install Docker Compose templates and update configuration."""
+        console.print_step("Installing Docker Compose templates")
+        
+        try:
+            # Load current config
+            global_config = config_service.get_global_config()
+            
+            # Detect OS if not already stored
+            if global_config.detected_os == "unknown":
+                global_config.detected_os = platform.system()  # Darwin, Linux, Windows
+                global_config.detected_arch = platform.machine()  # arm64, x86_64, etc
+                console.print_info(f"Detected OS: {global_config.detected_os}")
+                console.print_info(f"Detected Architecture: {global_config.detected_arch}")
+            
+            # Use configured templates directory or default
+            templates_dir = global_config.templates_dir
+            
+            # Ensure directory exists
+            templates_dir.mkdir(parents=True, exist_ok=True)
+            console.print_info(f"Templates directory: {templates_dir}")
+            
+            # Copy templates from source
+            template_source = source_dir / "host" / "templates"
+            if not template_source.exists():
+                console.print_error(f"Template source not found: {template_source}")
+                return False
+            
+            # Copy all template files
+            copied_files = []
+            for template_file in template_source.glob("*"):
+                if template_file.is_file():
+                    dest_file = templates_dir / template_file.name
+                    shutil.copy2(template_file, dest_file)
+                    copied_files.append(template_file.name)
+                    console.print_info(f"  ✓ {template_file.name}")
+            
+            if not copied_files:
+                console.print_warning("No template files found to copy")
+                return False
+            
+            # Update configuration
+            global_config.templates_installed = True
+            global_config.templates_version = "2.0.0"  # TODO: read from version file
+            
+            # Save updated config
+            config_service.save_global_config(global_config)
+            
+            console.print_success(f"Installed {len(copied_files)} template files")
+            return True
+            
+        except Exception as e:
+            console.print_error(f"Failed to install templates: {e}")
             return False
 
     async def create_project_config(

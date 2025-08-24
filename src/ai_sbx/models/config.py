@@ -267,6 +267,30 @@ class GlobalConfig(BaseModel):
         description="Pattern for worktree directory structure"
     )
 
+    # System detection fields
+    detected_os: str = Field(
+        default="unknown",
+        description="Detected operating system (Darwin, Linux, Windows)"
+    )
+    detected_arch: str = Field(
+        default="unknown",
+        description="Detected architecture (arm64, x86_64, etc)"
+    )
+    
+    # Template configuration
+    templates_dir: Path = Field(
+        default_factory=lambda: Path.home() / ".ai-sandbox" / "templates",
+        description="Directory containing Docker Compose templates"
+    )
+    templates_installed: bool = Field(
+        default=False,
+        description="Whether templates have been installed"
+    )
+    templates_version: str = Field(
+        default="",
+        description="Version of installed templates"
+    )
+
     # General preferences
     preferred_ide: IDEType = Field(default=IDEType.VSCODE)
     notification: NotificationConfig = Field(default_factory=NotificationConfig)
@@ -308,6 +332,13 @@ class GlobalConfig(BaseModel):
             raise ValueError(f"Branch prefix contains invalid characters: {v}")
             
         return v
+
+    @field_validator("templates_dir")
+    @classmethod
+    def validate_templates_dir(cls, v: Path) -> Path:
+        """Validate and expand templates directory."""
+        expanded = v.expanduser().resolve()
+        return expanded
 
     @field_validator("worktree_dir_pattern")
     @classmethod

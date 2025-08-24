@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import shutil
 from datetime import datetime
@@ -406,6 +407,72 @@ class GitService:
             
         # Copy secure files from main repository if they exist
         await self.get_secure_files(self.repo_path, worktree.path)
+        
+        # Create devcontainer.json with dynamic template paths (after copying files)
+        await self._create_devcontainer_json(worktree.path)
+
+    async def _create_devcontainer_json(self, worktree_path: Path) -> None:
+        """Create devcontainer.json with dynamic template paths."""
+        try:
+            # Load configuration to get template path
+            config_service = ConfigService()
+            global_config = config_service.get_global_config()
+            
+            # Check if templates are installed
+            if not global_config.templates_installed:
+                raise WorktreeError(
+                    "Docker Compose templates not installed. Run 'ai-sbx install' first."
+                )
+            
+            # Get template path
+            base_template = global_config.templates_dir / "docker-compose.base.yaml"
+            
+            if not base_template.exists():
+                raise WorktreeError(
+                    f"Template not found at {base_template}. Run 'ai-sbx install' to fix."
+                )
+            
+            # Generate devcontainer.json
+            devcontainer_config = {
+                "name": "${localWorkspaceFolderBasename} - Claude Code Sandbox",
+                "dockerComposeFile": [
+                    "local.project.yaml",
+                    str(base_template.expanduser()),  # Expand ~ to full path
+                    "override.user.yaml"
+                ],
+                "service": "devcontainer",
+                "workspaceFolder": "/workspace",
+                "shutdownAction": "stopCompose",
+                "containerUser": "claude",
+                "updateRemoteUserUID": False,
+                "initializeCommand": ".devcontainer/init-project.sh \"${localWorkspaceFolder}\"",
+                "postCreateCommand": "/home/claude/scripts/non-root-post-create.sh",
+                "containerEnv": {
+                    "TERM": "xterm-256color",
+                    "COLORTERM": "truecolor"
+                },
+                "remoteEnv": {
+                    "NODE_OPTIONS": "--max-old-space-size=4096",
+                    "CLAUDE_CONFIG_DIR": "/home/claude/.claude",
+                    "POWERLEVEL9K_DISABLE_GITSTATUS": "true"
+                }
+            }
+            
+            # Ensure .devcontainer directory exists
+            devcontainer_dir = worktree_path / ".devcontainer"
+            devcontainer_dir.mkdir(exist_ok=True)
+            
+            # Write devcontainer.json (overwrite any existing version)
+            devcontainer_json_path = devcontainer_dir / "devcontainer.json"
+            with open(devcontainer_json_path, "w") as f:
+                json.dump(devcontainer_config, f, indent=2)
+                
+            print(f"Created devcontainer.json with template path: {base_template}")
+                
+        except Exception as e:
+            # Don't fail worktree creation if devcontainer.json creation fails
+            # Just log the error and continue
+            print(f"Warning: Failed to create devcontainer.json: {e}")
 
     def is_valid_branch_name(self, name: str) -> bool:
         """Check if a branch name is valid according to git rules."""

@@ -5,6 +5,7 @@ from __future__ import annotations
 import stat
 from pathlib import Path
 
+from ..services.config import ConfigService
 from ..services.docker import DockerService
 from ..services.system import SystemService
 from ..utils.console import console
@@ -33,6 +34,7 @@ async def install_command(
         # Initialize services
         system_service = SystemService()
         docker_service = DockerService()
+        config_service = ConfigService()
 
         installation_success = True
 
@@ -80,6 +82,19 @@ async def install_command(
                 console.print_warning("Bash completions installation failed")
         except Exception as e:
             console.print_warning(f"Shell completions installation failed: {e}")
+
+        # Install templates
+        try:
+            template_result = await system_service.install_templates(
+                project_root,
+                config_service
+            )
+            if not template_result:
+                console.print_error("Failed to install templates")
+                installation_success = False
+        except Exception as e:
+            console.print_error(f"Template installation failed: {e}")
+            installation_success = False
 
         # Build Docker images
         if not skip_build:
