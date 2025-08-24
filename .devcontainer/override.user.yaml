@@ -1,6 +1,6 @@
 services:
   tinyproxy-devcontainer:
-    image: ai-agents-sandbox/tinyproxy:1.0.0
+    image: ai-agents-sandbox/tinyproxy:${IMAGE_TAG:-latest}
     environment:
       USER_WHITELIST_DOMAINS: gitlab.com,youtrack.com
   devcontainer:

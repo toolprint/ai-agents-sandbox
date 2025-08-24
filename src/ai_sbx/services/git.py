@@ -468,6 +468,18 @@ class GitService:
                 json.dump(devcontainer_config, f, indent=2)
                 
             print(f"Created devcontainer.json with template path: {base_template}")
+            
+            # Create/update Dockerfile with correct image tag
+            dockerfile_template = global_config.templates_dir / "Dockerfile"
+            if dockerfile_template.exists():
+                dockerfile_path = devcontainer_dir / "Dockerfile"
+                with open(dockerfile_template, "r") as src:
+                    dockerfile_content = src.read()
+                with open(dockerfile_path, "w") as dst:
+                    dst.write(dockerfile_content)
+                print(f"Created Dockerfile using template: {dockerfile_template}")
+            else:
+                print(f"Warning: Dockerfile template not found at {dockerfile_template}")
                 
         except Exception as e:
             # Don't fail worktree creation if devcontainer.json creation fails
