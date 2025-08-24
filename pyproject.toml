@@ -34,6 +34,7 @@ dependencies = [
     "gitpython>=3.1.0",
     "docker>=7.0.0",
     "pyyaml>=6.0.0",
+    "tomli-w>=1.0.0",      # For TOML writing in config service
     "watchfiles>=0.21.0",  # For file watching in notify command
     "click>=8.1.0",        # For shell completion support
 ]

@@ -14,8 +14,9 @@ from git.exc import GitCommandError
 
 from ..exceptions import WorktreeError
 from ..models.worktree import WorktreeConfig, WorktreeCreateRequest, WorktreeStatus
-from ..utils.paths import generate_worktree_path
+from ..utils.paths import generate_worktree_path, generate_worktree_path_v2, get_repo_name_from_path, get_repo_name_from_git_remote, parse_branch_to_path
 from ..utils.shell import run_command_async
+from .config import ConfigService
 from .system import SystemService
 
 
@@ -36,12 +37,36 @@ class GitService:
 
         self.repo_path = Path(self.repo.working_dir)
         self.system_service = SystemService()
+        self.config_service = ConfigService()
 
     async def create_worktree(self, request: WorktreeCreateRequest) -> WorktreeConfig:
         """Create a new git worktree."""
-        branch_name = request.generate_branch_name()
-        worktree_name = request.generate_worktree_name()
-        worktree_path = generate_worktree_path(self.repo_path, worktree_name)
+        # Get configuration settings
+        worktree_settings = self.config_service.get_effective_worktree_settings(self.repo_path)
+        
+        # Use provided prefix or fall back to configuration
+        branch_prefix = request.branch_prefix or worktree_settings["worktree_branch_prefix"]
+        
+        # Generate branch name with prefix
+        branch_name = request.generate_branch_name(branch_prefix)
+        
+        # Get repository name for path generation
+        repo_name = get_repo_name_from_git_remote(self.repo_path) or get_repo_name_from_path(self.repo_path)
+        
+        # Determine which path strategy to use
+        if request.use_new_path_strategy:
+            worktree_path = generate_worktree_path_v2(
+                repo_name=repo_name,
+                branch=branch_name,
+                base_dir=worktree_settings["worktrees_base_dir"],
+                branch_prefix=branch_prefix,
+                dir_pattern=worktree_settings["worktree_dir_pattern"]
+            )
+            worktree_name = worktree_path.name  # Use directory name as worktree name
+        else:
+            # Legacy path generation for backward compatibility
+            worktree_name = request.generate_worktree_name(branch_prefix)
+            worktree_path = generate_worktree_path(self.repo_path, worktree_name)
 
         # Check if branch already exists
         try:
@@ -82,6 +107,9 @@ class GitService:
             # Get commit hash of the new branch
             commit_hash = self.repo.heads[branch_name].commit.hexsha
 
+            # Extract branch without prefix for storage
+            branch_without_prefix = parse_branch_to_path(branch_name, branch_prefix)
+            
             config = WorktreeConfig(
                 name=worktree_name,
                 path=worktree_path,
@@ -94,6 +122,9 @@ class GitService:
                 is_clean=True,
                 unpushed_commits=0,
                 uncommitted_changes=0,
+                repo_name=repo_name,
+                branch_without_prefix=branch_without_prefix,
+                worktree_config_version="v2" if request.use_new_path_strategy else "v1",
             )
 
             # Initialize worktree if requested

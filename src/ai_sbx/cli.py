@@ -18,6 +18,7 @@ from rich.logging import RichHandler
 from . import __version__
 from .commands import (
     build_command,
+    config,
     init_command,
     install_command,
     notify_command,
@@ -269,6 +270,7 @@ def main() -> int:
     try:
         # Register subcommand groups
         app.command(worktree_command, name="worktree")
+        app.command(config, name="config")
 
         # Parse and execute
         result = app()

@@ -60,6 +60,17 @@ class ProjectConfig(BaseModel):
     notification_enabled: bool = Field(default=True, description="Notifications enabled")
     auto_cleanup_containers: bool = Field(default=True, description="Auto cleanup containers on worktree removal")
     task_folder_template: str = Field(default="tasks/{branch}", description="Task folder template pattern")
+    
+    # New worktree configuration fields (can override global settings)
+    worktrees_base_dir: Path | None = Field(
+        default=None, description="Project-specific worktrees base directory (overrides global)"
+    )
+    worktree_branch_prefix: str | None = Field(
+        default=None, description="Project-specific branch prefix (overrides global)"
+    )
+    worktree_dir_pattern: str | None = Field(
+        default=None, description="Project-specific directory pattern (overrides global)"
+    )
 
     @field_validator("compose_project_name")
     @classmethod
@@ -106,6 +117,48 @@ class ProjectConfig(BaseModel):
                 raise ValueError(f"Invalid domain name: {domain}")
 
         return validated
+
+    @field_validator("worktrees_base_dir")
+    @classmethod
+    def validate_project_worktrees_base_dir(cls, v: Path | None) -> Path | None:
+        """Validate project-specific worktrees base directory."""
+        if v is None:
+            return v
+        return v.expanduser().resolve()
+
+    @field_validator("worktree_branch_prefix")
+    @classmethod
+    def validate_project_branch_prefix(cls, v: str | None) -> str | None:
+        """Validate project-specific branch prefix."""
+        if v is None:
+            return v
+        
+        if not v:
+            return ""
+        
+        # Ensure it ends with / if it's not empty
+        if not v.endswith("/"):
+            v = f"{v}/"
+            
+        # Validate characters allowed in git branch names
+        invalid_chars = ["~", "^", ":", "\\", "*", "?", "[", " ", "\t", "\n"]
+        if any(char in v for char in invalid_chars):
+            raise ValueError(f"Branch prefix contains invalid characters: {v}")
+            
+        return v
+
+    @field_validator("worktree_dir_pattern")
+    @classmethod
+    def validate_project_dir_pattern(cls, v: str | None) -> str | None:
+        """Validate project-specific directory pattern."""
+        if v is None:
+            return v
+            
+        if "{repo_name}" not in v:
+            raise ValueError("Directory pattern must contain {repo_name} placeholder")
+        if "{branch_path}" not in v:
+            raise ValueError("Directory pattern must contain {branch_path} placeholder")
+        return v
 
     @model_validator(mode="after")
     def validate_paths(self) -> ProjectConfig:
@@ -194,6 +247,76 @@ class DockerImageConfig(BaseModel):
             if not tag_pattern.match(tag.lower()):
                 raise ValueError(f"Invalid Docker tag: {tag}")
 
+        return v
+
+
+class GlobalConfig(BaseModel):
+    """Global system-wide configuration."""
+
+    # Worktree configuration
+    worktrees_base_dir: Path = Field(
+        default_factory=lambda: Path.home() / ".ai-sandbox" / "worktrees",
+        description="Base directory for storing worktrees"
+    )
+    worktree_branch_prefix: str = Field(
+        default="ai-sbx/",
+        description="Default prefix for worktree branches"
+    )
+    worktree_dir_pattern: str = Field(
+        default="{repo_name}/{branch_path}",
+        description="Pattern for worktree directory structure"
+    )
+
+    # General preferences
+    preferred_ide: IDEType = Field(default=IDEType.VSCODE)
+    notification: NotificationConfig = Field(default_factory=NotificationConfig)
+    
+    # Git configuration
+    git_user_name: str | None = Field(default=None)
+    git_user_email: str | None = Field(default=None)
+
+    # Shell preferences
+    shell_completions: bool = Field(default=True)
+    colored_output: bool = Field(default=True)
+
+    # Development preferences
+    auto_lint: bool = Field(default=True)
+    auto_format: bool = Field(default=True)
+    pre_commit_hooks: bool = Field(default=True)
+
+    @field_validator("worktrees_base_dir")
+    @classmethod
+    def validate_worktrees_base_dir(cls, v: Path) -> Path:
+        """Validate and expand worktrees base directory."""
+        expanded = v.expanduser().resolve()
+        return expanded
+
+    @field_validator("worktree_branch_prefix")
+    @classmethod
+    def validate_branch_prefix(cls, v: str) -> str:
+        """Validate branch prefix format."""
+        if not v:
+            return ""
+        
+        # Ensure it ends with / if it's not empty
+        if not v.endswith("/"):
+            v = f"{v}/"
+            
+        # Validate characters allowed in git branch names
+        invalid_chars = ["~", "^", ":", "\\", "*", "?", "[", " ", "\t", "\n"]
+        if any(char in v for char in invalid_chars):
+            raise ValueError(f"Branch prefix contains invalid characters: {v}")
+            
+        return v
+
+    @field_validator("worktree_dir_pattern")
+    @classmethod
+    def validate_dir_pattern(cls, v: str) -> str:
+        """Validate directory pattern contains required placeholders."""
+        if "{repo_name}" not in v:
+            raise ValueError("Directory pattern must contain {repo_name} placeholder")
+        if "{branch_path}" not in v:
+            raise ValueError("Directory pattern must contain {branch_path} placeholder")
         return v
 
 

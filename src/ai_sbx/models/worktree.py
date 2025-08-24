@@ -56,6 +56,11 @@ class WorktreeConfig(BaseModel):
     containers_running: bool = Field(default=False, description="Whether Docker containers are running")
     preferred_ide: str | None = Field(None, description="Preferred IDE for this worktree")
     tags: list[str] = Field(default_factory=list, description="User-defined tags")
+    
+    # New fields for enhanced functionality
+    repo_name: str | None = Field(None, description="Repository name (extracted from path or git remote)")
+    branch_without_prefix: str | None = Field(None, description="Branch name without prefix (e.g., feat/new-ui)")
+    worktree_config_version: str = Field(default="v2", description="Configuration version for migration compatibility")
 
     @field_validator("branch")
     @classmethod
@@ -214,6 +219,10 @@ class WorktreeCreateRequest(BaseModel):
     base_branch: str = Field(default="main", description="Base branch to branch from")
     auto_initialize: bool = Field(default=True, description="Auto-initialize worktree")
     template_path: Path | None = Field(None, description="Template directory path")
+    
+    # New fields for enhanced functionality
+    branch_prefix: str | None = Field(None, description="Branch prefix to use (overrides config)")
+    use_new_path_strategy: bool = Field(default=True, description="Use new worktree path generation strategy")
 
     @field_validator("branch_name")
     @classmethod
@@ -232,13 +241,16 @@ class WorktreeCreateRequest(BaseModel):
 
         return v
 
-    def generate_branch_name(self) -> str:
-        """Generate a branch name from the description."""
+    def generate_branch_name(self, prefix: str = "ai-sbx/") -> str:
+        """Generate a branch name from the description with optional prefix."""
         if self.branch_name:
-            return self.branch_name
+            # If custom branch name provided, add prefix if not already present
+            full_name = self.branch_name
+            if prefix and not full_name.startswith(prefix):
+                full_name = f"{prefix}{full_name}"
+            return full_name
 
         # Convert description to valid branch name
-
         # Replace spaces and special chars with hyphens
         name = re.sub(r"[^\w\s-]", "", self.description.lower())
         name = re.sub(r"[-\s]+", "-", name)
@@ -249,9 +261,22 @@ class WorktreeCreateRequest(BaseModel):
         if not name or not name[0].isalnum():
             name = f"task-{name}" if name else "task"
 
+        # Add prefix if provided
+        if prefix:
+            return f"{prefix}{name}"
+        
         return name
 
-    def generate_worktree_name(self) -> str:
-        """Generate a worktree directory name."""
-        branch_name = self.generate_branch_name()
-        return f"worktree-{branch_name}"
+    def generate_branch_name_without_prefix(self) -> str:
+        """Generate branch name without any prefix."""
+        return self.generate_branch_name(prefix="")
+
+    def generate_worktree_name(self, prefix: str = "ai-sbx/") -> str:
+        """Generate a worktree directory name (legacy method for compatibility)."""
+        branch_name = self.generate_branch_name(prefix)
+        # Remove prefix for directory name
+        if prefix and branch_name.startswith(prefix):
+            clean_name = branch_name[len(prefix):]
+        else:
+            clean_name = branch_name
+        return f"worktree-{clean_name}"
